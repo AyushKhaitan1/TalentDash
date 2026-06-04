@@ -19,11 +19,22 @@ interface PageProps {
 }
 
 export async function generateStaticParams() {
-  // Query all unique slugs from database at build time
-  const companies = await queryDbWithRetry(() => prisma.company.findMany({
-    select: { slug: true }
-  }));
-  return companies.map(c => ({ slug: c.slug }));
+  const dbUrl = process.env.DATABASE_URL || '';
+  if (!dbUrl || dbUrl.includes('localhost') || dbUrl.includes('127.0.0.1') || dbUrl.includes('51213') || dbUrl.includes('51214')) {
+    console.warn("Skipping static page pre-generation at build time (using local or empty DATABASE_URL)");
+    return [];
+  }
+
+  try {
+    // Query all unique slugs from database at build time
+    const companies = await queryDbWithRetry(() => prisma.company.findMany({
+      select: { slug: true }
+    }));
+    return companies.map(c => ({ slug: c.slug }));
+  } catch (error) {
+    console.error("Failed to query companies at build time, returning empty list:", error);
+    return [];
+  }
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
